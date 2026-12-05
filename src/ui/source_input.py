@@ -1,6 +1,6 @@
 import streamlit as st
 import pypdf
-
+import shutil
 
 def extract_text_from_file(uploaded_file) -> str:
     """Extracts raw text from uploaded .txt or .pdf files."""
@@ -71,6 +71,7 @@ def render_source_input() -> list[dict]:
         if st.button("Clear All Sources", type="secondary"):
             st.session_state["source_documents"] = []
             st.session_state.pop("source_chunks", None)
+            shutil.rmtree("vector_db", ignore_errors=True)
             st.rerun()
 
     return st.session_state["source_documents"]

@@ -1,11 +1,13 @@
 ﻿import streamlit as st
 import logging
+import shutil
 from google.genai.errors import APIError
 from src.ui.answer_input import render_answer_input
 from src.ui.source_input import render_source_input, validate_sources
 from src.rag.chunking import chunk_documents
 from src.rag.embeddings import GeminiEmbedder
 from src.rag.vector_store import FaissVectorStore
+from src.rag.claims import extract_and_store_claims
 
 logger = logging.getLogger(__name__)
 
@@ -46,22 +48,21 @@ if st.button("Run Hallucination Verification", type="primary", use_container_wid
     if not validate_sources():
         st.stop()
 
-    source_chunks = chunk_documents(source_documents)
+    source_chunks = chunk_documents(source_documents, chunk_size=60, overlap=10)
     st.session_state["source_chunks"] = source_chunks
 
-    # Success State: Input Data Ready for Claim Extraction
     st.success(
         f"Ready for Claim Extraction! Processing 1 AI Answer "
         f"({len(submitted_answer):,} chars) against {len(source_documents)} source document(s) "
         f"split into {len(source_chunks)} passage(s)."
     )
 
-    # Future retrieval/indexing steps can read the passages from session state.
-
+# 4. Semantic Search Index (SCRUM-37)
 if st.session_state.get("source_chunks"):
     st.subheader("Semantic Search Index")
     if st.button("Build / update semantic search index"):
         try:
+            shutil.rmtree("vector_db", ignore_errors=True) 
             vector_store = FaissVectorStore()
             indexed_count = vector_store.add_chunks(
                 st.session_state["source_chunks"], GeminiEmbedder()
@@ -73,3 +74,34 @@ if st.session_state.get("source_chunks"):
         except (APIError, OSError, RuntimeError, ValueError) as error:
             logger.exception("Could not build the semantic search index")
             st.error(f"Could not build the semantic search index: {error}")
+
+# 5. Claim Extraction + Evidence Retrieval (SCRUM-36 + SCRUM-37)
+if st.session_state.get("source_chunks") and submitted_answer:
+    st.subheader("Claims and Retrieved Evidence")
+    if st.button("Extract claims and find evidence"):
+        try:
+            with st.spinner("Extracting claims..."):
+                claims = extract_and_store_claims(submitted_answer, st.session_state)
+
+            if not claims:
+                st.warning("No factual claims were found in the answer.")
+            else:
+                store = FaissVectorStore()
+                embedder = GeminiEmbedder()
+                st.write(f"Found **{len(claims)}** claim(s).")
+
+                for number, claim in enumerate(claims, start=1):
+                    with st.expander(f"Claim {number}: {claim['claim_text']}", expanded=True):
+                        results = store.search(claim["claim_text"], embedder, top_k=3)
+                        if not results:
+                            st.info("No matching evidence found in the provided sources.")
+                        for result in results:
+                            st.caption(
+                                f"Source: {result['metadata'].get('source', 'unknown')} "
+                                f"| similarity: {result['score']:.3f}"
+                            )
+                            text = result["text"]
+                            st.write(text[:400] + ("..." if len(text) > 400 else ""))
+        except (APIError, OSError, RuntimeError, ValueError, TypeError) as error:
+            logger.exception("Claim extraction or retrieval failed")
+            st.error(f"Could not complete claim extraction or retrieval: {error}")
