@@ -2,7 +2,8 @@ import os
 import json
 from typing import TypedDict
 from dotenv import load_dotenv
-from google import genai
+"""from google import genai"""
+from src.utils.api_client import call_with_retry, create_client
 from google.genai import types
 
 EXTRACTION_SYSTEM_INSTRUCTION = """
@@ -32,7 +33,8 @@ def extract_claims(answer_text: str) -> ClaimExtraction:
     if not api_key:
         raise ValueError("Missing API Key! Please ensure GEMINI_API_KEY is set in your environment.")
 
-    client = genai.Client(api_key=api_key)
+    """client = genai.Client(api_key=api_key)"""
+    client = create_client(api_key)
 
     prompt = f"""
     Analyze the following answer and extract all individual factual claims according to the system instructions.
@@ -41,7 +43,9 @@ def extract_claims(answer_text: str) -> ClaimExtraction:
     "{answer_text}"
     """
 
-    response = client.models.generate_content(
+    """response = client.models.generate_content"""
+    response = call_with_retry(
+        client.models.generate_content,
         model="gemini-3.8-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
