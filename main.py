@@ -94,6 +94,15 @@ if st.session_state.get("source_chunks") and submitted_answer:
                 for number, claim in enumerate(claims, start=1):
                     with st.expander(f"Claim {number}: {claim['claim_text']}", expanded=True):
                         results = store.search(claim["claim_text"], embedder, top_k=3)
+                        claim["evidence"] = [
+                            {
+                                "quote": result["text"],
+                                "source": result["metadata"].get("source", "unknown"),
+                                "relevance": result["score"],
+                            }
+                            for result in results
+                        ]
+                        claim["justification"] = ""  # filled by the verification agent once SCRUM-38 merges
                         if not results:
                             st.info("No matching evidence found in the provided sources.")
                         for result in results:
@@ -103,19 +112,7 @@ if st.session_state.get("source_chunks") and submitted_answer:
                             )
                             text = result["text"]
                             st.write(text[:400] + ("..." if len(text) > 400 else ""))
-                            show_evidence(
-                            {
-                                "text": claim["claim_text"],
-                                "verdict": claim["status"],
-                                "evidence": [
-                                    {
-                                        "quote": result["text"],
-                                        "source": result["metadata"].get("source", "unknown"),
-                                    }
-                                    for result in results
-                                ],
-                            }
-                        )
+                        show_evidence(claim)
         except (APIError, OSError, RuntimeError, ValueError, TypeError) as error:
             logger.exception("Claim extraction or retrieval failed")
             st.error(f"Could not complete claim extraction or retrieval: {error}")

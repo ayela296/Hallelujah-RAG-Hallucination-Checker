@@ -52,3 +52,15 @@ def test_empty_evidence_item_does_not_crash():
     broken = {"text": "c", "verdict": "supported", "evidence": [{}], "explanation": ""}
     view = build_evidence_view(broken)
     assert view["items"][0]["source_name"] == "Source 1"
+
+
+def test_repo_claim_shape_with_justification():
+    claim = {
+        "claim_text": "Tower is 330 m",
+        "status": "supported",
+        "evidence": [{"quote": "stands 330 m", "source": "Eiffel facts"}],
+        "justification": "matches the source passage",
+    }
+    view = build_evidence_view(claim)
+    assert view["items"][0]["source_name"] == "Eiffel facts"
+    assert view["explanation"] == "matches the source passage"

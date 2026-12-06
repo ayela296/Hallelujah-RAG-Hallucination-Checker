@@ -12,14 +12,19 @@ VERDICT_LABELS = {
 
 
 def _as_dict(claim):
-    """Accept a dict or an object, so this works no matter what shape the pipeline uses."""
+    """Accept the repo's claim dicts (claim_text/status/justification), simple dicts, or objects."""
     if isinstance(claim, dict):
-        return claim
+        return {
+            "text": claim.get("text", claim.get("claim_text", "")),
+            "verdict": claim.get("verdict", claim.get("status", "")),
+            "evidence": claim.get("evidence") or [],
+            "explanation": claim.get("explanation", claim.get("justification", "")),
+        }
     return {
         "text": getattr(claim, "text", getattr(claim, "claim_text", "")),
-        "verdict": getattr(claim, "verdict", ""),
+        "verdict": getattr(claim, "verdict", getattr(claim, "status", "")),
         "evidence": getattr(claim, "evidence", []) or [],
-        "explanation": getattr(claim, "explanation", ""),
+        "explanation": getattr(claim, "explanation", getattr(claim, "justification", "")),
     }
 
 
@@ -59,6 +64,8 @@ def format_evidence_block(claim) -> str:
         if view["explanation"]:
             lines.append(f"    Why: {view['explanation']}")
     return "\n".join(lines)
+
+
 def show_evidence(claim) -> None:
     """Render one claim's verdict label and its evidence in the Streamlit UI."""
     import streamlit as st
