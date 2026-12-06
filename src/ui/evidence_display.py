@@ -59,3 +59,28 @@ def format_evidence_block(claim) -> str:
         if view["explanation"]:
             lines.append(f"    Why: {view['explanation']}")
     return "\n".join(lines)
+def show_evidence(claim) -> None:
+    """Render one claim's verdict label and its evidence in the Streamlit UI."""
+    import streamlit as st
+
+    c = _as_dict(claim)
+    label = VERDICT_LABELS.get(str(c["verdict"]).lower(), str(c["verdict"]) or "Pending")
+    view = build_evidence_view(claim)
+
+    color = {"Supported": "#2e7d32", "Contradicted": "#c62828", "Not Found": "#757575"}.get(label, "#1565c0")
+    st.markdown(
+        f'<span style="background:{color};color:white;padding:2px 10px;'
+        f'border-radius:12px;font-size:14px">{label}</span>',
+        unsafe_allow_html=True,
+    )
+
+    if view["type"] == "none":
+        st.info(view["message"])
+        return
+
+    for item in view["items"]:
+        quote = str(item["quote"])[:400]
+        st.markdown(f'> "{quote}"')
+        st.caption(f"Source: {item['source_name']}")
+    if view["explanation"]:
+        st.markdown(f"**Why:** {view['explanation']}")
