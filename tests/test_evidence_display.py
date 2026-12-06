@@ -64,3 +64,13 @@ def test_repo_claim_shape_with_justification():
     view = build_evidence_view(claim)
     assert view["items"][0]["source_name"] == "Eiffel facts"
     assert view["explanation"] == "matches the source passage"
+
+
+def test_not_found_verdict_wins_even_with_stray_evidence():
+    claim = {
+        "claim_text": "Tower has 9 floors",
+        "status": "unverifiable",
+        "evidence": [{"quote": "an unrelated passage", "source": "Eiffel facts"}],
+        "justification": "",
+    }
+    assert build_evidence_view(claim) == {"type": "none", "message": NO_EVIDENCE_MESSAGE}

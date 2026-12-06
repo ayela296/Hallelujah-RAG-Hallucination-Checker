@@ -10,6 +10,8 @@ VERDICT_LABELS = {
     "nei": "Not Found",
 }
 
+NOT_FOUND_VERDICTS = {"unverifiable", "not_found", "nei"}
+
 
 def _as_dict(claim):
     """Accept the repo's claim dicts (claim_text/status/justification), simple dicts, or objects."""
@@ -31,7 +33,7 @@ def _as_dict(claim):
 def build_evidence_view(claim) -> dict:
     """What the UI shows under one claim."""
     c = _as_dict(claim)
-    if not c["evidence"]:
+    if not c["evidence"] or str(c["verdict"]).lower() in NOT_FOUND_VERDICTS:
         return {"type": "none", "message": NO_EVIDENCE_MESSAGE}
 
     items = []
