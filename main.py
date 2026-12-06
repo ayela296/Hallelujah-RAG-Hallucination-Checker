@@ -3,6 +3,7 @@ import logging
 import shutil
 from google.genai.errors import APIError
 from src.ui.answer_input import render_answer_input
+from src.ui.evidence_display import show_evidence
 from src.ui.source_input import render_source_input, validate_sources
 from src.rag.chunking import chunk_documents
 from src.rag.embeddings import GeminiEmbedder
@@ -102,6 +103,19 @@ if st.session_state.get("source_chunks") and submitted_answer:
                             )
                             text = result["text"]
                             st.write(text[:400] + ("..." if len(text) > 400 else ""))
+                            show_evidence(
+                            {
+                                "text": claim["claim_text"],
+                                "verdict": claim["status"],
+                                "evidence": [
+                                    {
+                                        "quote": result["text"],
+                                        "source": result["metadata"].get("source", "unknown"),
+                                    }
+                                    for result in results
+                                ],
+                            }
+                        )
         except (APIError, OSError, RuntimeError, ValueError, TypeError) as error:
             logger.exception("Claim extraction or retrieval failed")
             st.error(f"Could not complete claim extraction or retrieval: {error}")
