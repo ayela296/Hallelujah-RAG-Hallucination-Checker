@@ -2,6 +2,7 @@
 import logging
 import shutil
 from google.genai.errors import APIError
+from src.agents.verifier import verify_claim
 from src.ui.answer_input import render_answer_input
 from src.ui.source_input import render_source_input, validate_sources
 from src.rag.chunking import chunk_documents
@@ -92,9 +93,17 @@ if st.session_state.get("source_chunks") and submitted_answer:
 
                 for number, claim in enumerate(claims, start=1):
                     with st.expander(f"Claim {number}: {claim['claim_text']}", expanded=True):
-                        results = store.search(claim["claim_text"], embedder, top_k=3)
-                        if not results:
-                            st.info("No matching evidence found in the provided sources.")
+                        results = (
+                            store.search(claim["claim_text"], embedder, top_k=3)
+                            if store.count
+                            else []
+                        )
+                        verification = verify_claim(claim["claim_text"], results)
+                        claim["status"] = verification.label
+                        claim["justification"] = verification.justification
+                        claim["evidence_quote"] = verification.evidence_quote
+                        st.markdown(f"**{verification.label}**")
+                        st.write(verification.justification)
                         for result in results:
                             st.caption(
                                 f"Source: {result['metadata'].get('source', 'unknown')} "
@@ -102,6 +111,8 @@ if st.session_state.get("source_chunks") and submitted_answer:
                             )
                             text = result["text"]
                             st.write(text[:400] + ("..." if len(text) > 400 else ""))
+                        if verification.evidence_quote:
+                            st.markdown(f'> "{verification.evidence_quote}"')
         except (APIError, OSError, RuntimeError, ValueError, TypeError) as error:
             logger.exception("Claim extraction or retrieval failed")
             st.error(f"Could not complete claim extraction or retrieval: {error}")
