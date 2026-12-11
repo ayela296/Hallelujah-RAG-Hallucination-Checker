@@ -76,3 +76,19 @@ def test_timeout_retry_can_recover():
     assert result == "success"
     assert attempts == 2
     assert delays == [1.0]
+
+
+def test_non_retryable_error_fails_immediately_without_retries():
+    attempts = 0
+    delays = []
+
+    def request():
+        nonlocal attempts
+        attempts += 1
+        raise ValueError("bad request payload")
+
+    with pytest.raises(ValueError, match="bad request payload"):
+        call_with_retry(request, sleep=delays.append)
+
+    assert attempts == 1
+    assert delays == []

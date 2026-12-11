@@ -33,8 +33,6 @@ def extract_and_store_claims(
     ):
         return claims
 
-    shared_state["claims"] = []
-    shared_state.pop("claims_source_answer", None)
     extraction = extractor(answer_text)
     claim_texts = extraction.get("claims")
     if not isinstance(claim_texts, Sequence) or isinstance(
