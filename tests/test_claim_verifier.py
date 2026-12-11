@@ -1,49 +1,69 @@
-from types import SimpleNamespace
+import pytest
 
 from src.agents import verifier
+from src.agents.verifier import parse_verification_response, verify_claim
+
+PASSAGES = [
+    {
+        "text": "Pakistan has four provinces: Punjab, Sindh, Khyber Pakhtunkhwa and Balochistan.",
+        "metadata": {"source": "brief.pdf"},
+    }
+]
 
 
-def test_verify_claim_returns_not_found_without_calling_gemini(monkeypatch):
-    def unexpected_client(api_key):
-        raise AssertionError("Gemini should not be called without passages")
+def test_contradicted_keeps_quote_found_in_passage():
+    result = parse_verification_response(
+        '{"label":"Contradicted","justification":"Passage 1 says four.",'
+        '"evidence_quote":"Pakistan has four provinces"}',
+        PASSAGES,
+    )
+    assert result.label == "Contradicted"
+    assert result.evidence_quote == "Pakistan has four provinces"
 
-    monkeypatch.setattr(verifier, "create_client", unexpected_client)
 
-    result = verifier.verify_claim("The claim has no evidence", [])
-
-    assert result.label == "Not Found"
-    assert result.justification
+def test_quote_not_in_passages_is_dropped():
+    result = parse_verification_response(
+        '{"label":"Supported","justification":"x",'
+        '"evidence_quote":"Pakistan has nine provinces"}',
+        PASSAGES,
+    )
+    assert result.label == "Supported"
     assert result.evidence_quote is None
 
 
-def test_verify_claim_uses_retrieved_passages(monkeypatch):
-    class FakeModels:
-        def generate_content(self, **kwargs):
-            assert "The tower stands 330 m" in kwargs["contents"]
-            return SimpleNamespace(
-                text=(
-                    '{"label":"Supported",'
-                    '"justification":"Passage 1 gives the tower height.",'
-                    '"evidence_quote":"The tower stands 330 m"}'
-                )
-            )
-
-    class FakeClient:
-        models = FakeModels()
-
-    monkeypatch.setattr(verifier, "load_dotenv", lambda: None)
-    monkeypatch.setattr(verifier, "create_client", lambda api_key: FakeClient())
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-
-    result = verifier.verify_claim(
-        "The tower is 330 m tall",
-        [
-            {
-                "text": "The tower stands 330 m",
-                "metadata": {"source": "facts.txt"},
-            }
-        ],
+def test_not_found_clears_quote():
+    result = parse_verification_response(
+        '{"label":"Not Found","justification":"No passage covers it.",'
+        '"evidence_quote":"Pakistan has four provinces"}',
+        PASSAGES,
     )
+    assert result.label == "Not Found"
+    assert result.evidence_quote is None
 
-    assert result.label == "Supported"
-    assert result.evidence_quote == "The tower stands 330 m"
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        "",
+        "not json",
+        '{"label":"Maybe","justification":"x"}',
+        '{"label":"Supported","justification":""}',
+    ],
+)
+def test_invalid_response_raises_value_error(bad):
+    with pytest.raises(ValueError):
+        parse_verification_response(bad, PASSAGES)
+
+
+def test_missing_api_key_raises(monkeypatch):
+    monkeypatch.setattr(verifier, "load_dotenv", lambda: None)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="API Key"):
+        verify_claim("Some claim", PASSAGES)
+
+
+def test_empty_claim_is_rejected():
+    with pytest.raises(ValueError):
+        verify_claim("   ", PASSAGES)
