@@ -2,6 +2,7 @@
 import logging
 import shutil
 from google.genai.errors import APIError
+from src.utils.api_client import AIServiceUnavailableError, FRIENDLY_MESSAGE
 from src.ui.answer_input import render_answer_input
 from src.ui.source_input import render_source_input, validate_sources
 from src.rag.chunking import chunk_documents
@@ -71,6 +72,9 @@ if st.session_state.get("source_chunks"):
                 f"Embedded and stored {indexed_count} new chunk(s); "
                 f"the index now contains {vector_store.count} vector(s)."
             )
+        except AIServiceUnavailableError:
+            logger.warning("Gemini service unavailable while building the index")
+            st.error(FRIENDLY_MESSAGE)
         except (APIError, OSError, RuntimeError, ValueError) as error:
             logger.exception("Could not build the semantic search index")
             st.error(f"Could not build the semantic search index: {error}")
@@ -102,6 +106,9 @@ if st.session_state.get("source_chunks") and submitted_answer:
                             )
                             text = result["text"]
                             st.write(text[:400] + ("..." if len(text) > 400 else ""))
+        except AIServiceUnavailableError:
+            logger.warning("Gemini service unavailable while processing claims")
+            st.error(FRIENDLY_MESSAGE)
         except (APIError, OSError, RuntimeError, ValueError, TypeError) as error:
             logger.exception("Claim extraction or retrieval failed")
             st.error(f"Could not complete claim extraction or retrieval: {error}")
