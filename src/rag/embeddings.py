@@ -3,6 +3,8 @@ import os
 from collections.abc import Sequence
 from typing import Protocol
 
+from src.utils.api_client import call_with_retry, create_client
+
 
 logger = logging.getLogger(__name__)
 EMBEDDING_MODEL = "gemini-embedding-001"
@@ -41,9 +43,7 @@ class GeminiEmbedder:
                 raise ValueError(
                     "GEMINI_API_KEY is required to generate Gemini embeddings."
                 )
-            from google import genai
-
-            client = genai.Client(api_key=resolved_api_key)
+            client = create_client(resolved_api_key)
         self._client = client
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -78,7 +78,8 @@ class GeminiEmbedder:
                 len(batch),
                 task_type,
             )
-            response = self._client.models.embed_content(
+            response = call_with_retry(
+                self._client.models.embed_content,
                 model=EMBEDDING_MODEL,
                 contents=batch,
                 config=types.EmbedContentConfig(task_type=task_type),
