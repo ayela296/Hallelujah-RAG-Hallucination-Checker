@@ -99,7 +99,7 @@ def verify_claim(claim: str, passages: Sequence[Mapping]) -> VerificationResult:
 
     response = call_with_retry(
         client.models.generate_content,
-        model=Config.GEMINI_MODEL,
+        model=Config.VERIFY_MODEL,
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=_load_system_instruction(),

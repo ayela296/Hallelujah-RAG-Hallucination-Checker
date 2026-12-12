@@ -8,7 +8,8 @@ class Config:
     GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")
     # Confirmed model from SCRUM-11
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
-    DEFAULT_TIMEOUT: int = 15
+    VERIFY_MODEL: str = os.getenv("GEMINI_VERIFY_MODEL", GEMINI_MODEL)
+    DEFAULT_TIMEOUT: int = 60
 
     @classmethod
     def validate(cls):

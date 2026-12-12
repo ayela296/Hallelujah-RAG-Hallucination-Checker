@@ -1,6 +1,7 @@
 """Retry / timeout wrapper for Gemini API calls (SCRUM-42)."""
 import logging
 import time
+import re
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -12,8 +13,8 @@ from src.config import Config
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
-MAX_ATTEMPTS = 3
-BASE_DELAY_SECONDS = 1.0  # waits 1s, then 2s between the 3 attempts
+MAX_ATTEMPTS = 4
+BASE_DELAY_SECONDS = 4.0 
 FRIENDLY_MESSAGE = "The AI service is temporarily unavailable. Please try again later"
 
 
@@ -43,6 +44,12 @@ def is_retryable(error: Exception) -> bool:
         return code == 429 or (isinstance(code, int) and 500 <= code < 600)
     return isinstance(error, (httpx.TransportError, TimeoutError, ConnectionError))
 
+def _retry_after_seconds(error: Exception) -> float | None:
+    match = re.search(r"retry in ([\d.]+)(ms|s)", str(error))
+    if not match:
+        return None
+    value = float(match.group(1))
+    return value / 1000 if match.group(2) == "ms" else value
 
 def call_with_retry(func: Callable[..., T], *args, max_attempts: int = MAX_ATTEMPTS,
                     base_delay: float = BASE_DELAY_SECONDS,
@@ -58,6 +65,9 @@ def call_with_retry(func: Callable[..., T], *args, max_attempts: int = MAX_ATTEM
             if attempt == max_attempts:
                 break
             delay = base_delay * (2 ** (attempt - 1))
+            hinted = _retry_after_seconds(error)
+            if hinted is not None:
+                delay = max(delay, min(hinted + 1, 65))
             logger.warning("Gemini call failed (%s); retry %s/%s in %.1fs",
                            error, attempt, max_attempts - 1, delay)
             sleep(delay)

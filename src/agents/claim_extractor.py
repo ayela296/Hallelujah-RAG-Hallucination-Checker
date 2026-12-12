@@ -2,6 +2,7 @@ import os
 import json
 from typing import TypedDict
 from dotenv import load_dotenv
+from src.config import Config
 """from google import genai"""
 from src.utils.api_client import call_with_retry, create_client
 from google.genai import types
@@ -46,7 +47,7 @@ def extract_claims(answer_text: str) -> ClaimExtraction:
     """response = client.models.generate_content"""
     response = call_with_retry(
         client.models.generate_content,
-        model="gemini-3.8-flash",
+        model=Config.GEMINI_MODEL,
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=EXTRACTION_SYSTEM_INSTRUCTION,
