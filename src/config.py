@@ -6,10 +6,10 @@ load_dotenv()
 
 class Config:
     GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")
-    # Confirmed model from SCRUM-11
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
-    VERIFY_MODEL: str = os.getenv("GEMINI_VERIFY_MODEL", GEMINI_MODEL)
-    DEFAULT_TIMEOUT: int = 60
+    # Fastest models in our test (SCRUM-11 test results)
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    VERIFY_MODEL: str = os.getenv("GEMINI_VERIFY_MODEL", "gemini-3.1-flash-lite")
+    DEFAULT_TIMEOUT: int = 30
 
     @classmethod
     def validate(cls):

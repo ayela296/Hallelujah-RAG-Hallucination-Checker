@@ -2,10 +2,11 @@ import os
 import json
 from typing import TypedDict
 from dotenv import load_dotenv
-from src.config import Config
-"""from google import genai"""
-from src.utils.api_client import call_with_retry, create_client
 from google.genai import types
+
+from src.agents.verifier import FALLBACK_MODELS, generate_with_fallback
+from src.config import Config
+from src.utils.api_client import create_client
 
 EXTRACTION_SYSTEM_INSTRUCTION = """
 You are an expert factual analysis assistant. Your job is to extract atomic, factual claims from a provided text.
@@ -34,7 +35,6 @@ def extract_claims(answer_text: str) -> ClaimExtraction:
     if not api_key:
         raise ValueError("Missing API Key! Please ensure GEMINI_API_KEY is set in your environment.")
 
-    """client = genai.Client(api_key=api_key)"""
     client = create_client(api_key)
 
     prompt = f"""
@@ -44,12 +44,11 @@ def extract_claims(answer_text: str) -> ClaimExtraction:
     "{answer_text}"
     """
 
-    """response = client.models.generate_content"""
-    response = call_with_retry(
-        client.models.generate_content,
-        model=Config.GEMINI_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
+    response = generate_with_fallback(
+        client,
+        [Config.GEMINI_MODEL, *FALLBACK_MODELS],
+        prompt,
+        types.GenerateContentConfig(
             system_instruction=EXTRACTION_SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
             response_schema={
