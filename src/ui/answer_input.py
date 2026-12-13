@@ -3,45 +3,20 @@ import streamlit as st
 MAX_ANSWER_LENGTH = 5000
 
 
-def render_answer_input(max_length: int = MAX_ANSWER_LENGTH) -> str | None:
-    """Renders the UI component for typing or pasting an AI-generated answer."""
-    # Ensure session state persistence
-    if "submitted_answer" not in st.session_state:
-        st.session_state["submitted_answer"] = ""
+def render_answer_input(max_length: int = MAX_ANSWER_LENGTH) -> str:
+    """Render the answer box and return the trimmed text ("" when empty).
 
-    st.subheader("Input AI-Generated Answer")
-
-    # Multi-line text input field
+    There is no separate submit button: the single "Check answer" button in
+    main.py validates and uses this text.
+    """
+    st.subheader("1. AI-Generated Answer")
     answer_text = st.text_area(
-        label="Paste or type the AI-generated answer below:",
+        label="Paste the AI-generated answer you want to check:",
         placeholder="Paste response text here...",
-        height=200,
+        height=220,
         max_chars=max_length,
+        key="answer_text",
         help=f"Maximum allowed length: {max_length:,} characters.",
     )
-
-    # Character counter
-    current_length = len(answer_text) if answer_text else 0
-    st.caption(f"Character count: {current_length:,} / {max_length:,}")
-
-    # Process submission
-    if st.button("Submit for Verification", type="primary"):
-        # AC: Empty answer validation
-        if not answer_text or not answer_text.strip():
-            st.error("Please enter an answer to check.")
-            return None
-
-        # AC: Max length validation
-        if current_length > max_length:
-            st.error(
-                f"Input exceeds maximum allowed length of {max_length:,} characters."
-            )
-            return None
-
-        # AC: Valid answer submission
-        cleaned_answer = answer_text.strip()
-        st.session_state["submitted_answer"] = cleaned_answer
-        st.success("Answer accepted! Passing to Claim Extraction Agent...")
-        return cleaned_answer
-
-    return st.session_state.get("submitted_answer") or None
+    st.caption(f"Character count: {len(answer_text):,} / {max_length:,}")
+    return answer_text.strip()
